@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QC数据管理系统 - Demo演示</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Noto Sans SC', sans-serif; }
+    #map { height: 400px; width: 100%; border-radius: 8px; }
+    .stat-card { transition: all 0.3s; }
+    .stat-card:hover { transform: translateY(-3px); }
+  </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+  <!-- 顶部导航 -->
+  <nav class="bg-gradient-to-r from-teal-600 to-cyan-600 text-white shadow-xl">
+    <div class="container mx-auto px-4">
+      <div class="flex items-center justify-between h-14">
+        <div class="flex items-center gap-3">
+          <a href="/cases" class="text-white/70 hover:text-white text-sm">← 返回案例库</a>
+          <span class="text-gray-300">|</span>
+          <span class="text-xl font-bold">📊 QC数据管理系统</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="bg-white/20 px-3 py-1 rounded text-sm">管理员</span>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container mx-auto px-4 py-6">
+    <!-- 项目信息 -->
+    <div class="bg-white rounded-xl shadow-lg p-6 mb-6">
+      <div class="flex items-start justify-between">
+        <div>
+          <h1 class="text-2xl font-bold text-gray-800 mb-2">📍 QC数据管理上位机</h1>
+          <div class="flex items-center gap-4 text-sm text-gray-500">
+            <span>💰 预算: 21000元</span>
+            <span>⏱️ 周期: 30天</span>
+            <span>📅 分类: 数据</span>
+          </div>
+          <p class="mt-3 text-gray-600 text-sm">
+            导入SPS坐标文件，地图可视化显示QC点位置，导出QC信息与统计数据
+          </p>
+        </div>
+        <div class="text-right">
+          <div class="text-4xl font-bold text-teal-600">85</div>
+          <div class="text-gray-500 text-sm">评分</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 统计卡片 -->
+    <div class="grid grid-cols-4 gap-4 mb-6">
+      <div class="bg-white rounded-xl shadow p-5 border-l-4 border-blue-500 stat-card">
+        <div class="text-gray-500 text-sm">总点数</div>
+        <div class="text-3xl font-bold text-blue-600" id="total-count">50</div>
+      </div>
+      <div class="bg-white rounded-xl shadow p-5 border-l-4 border-green-500 stat-card">
+        <div class="text-gray-500 text-sm">合格</div>
+        <div class="text-3xl font-bold text-green-600" id="qualified-count">35</div>
+      </div>
+      <div class="bg-white rounded-xl shadow p-5 border-l-4 border-yellow-500 stat-card">
+        <div class="text-gray-500 text-sm">待检</div>
+        <div class="text-3xl font-bold text-yellow-600" id="pending-count">12</div>
+      </div>
+      <div class="bg-white rounded-xl shadow p-5 border-l-4 border-red-500 stat-card">
+        <div class="text-gray-500 text-sm">不合格</div>
+        <div class="text-3xl font-bold text-red-600" id="unqualified-count">3</div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-3 gap-6">
+      <!-- 左侧: 功能面板 -->
+      <div class="col-span-1 space-y-4">
+        <!-- 导入功能 -->
+        <div class="bg-white rounded-xl shadow-lg p-5">
+          <h3 class="font-bold text-gray-800 mb-4">📥 导入SPS文件</h3>
+          <div class="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
+            <div class="text-4xl mb-2">📁</div>
+            <p class="text-gray-500 text-sm mb-3">点击或拖拽文件到此处</p>
+            <input type="file" id="file-input" accept=".sps,.csv,.txt" class="hidden">
+            <button onclick="document.getElementById('file-input').click()" class="bg-teal-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-teal-700">
+              选择文件
+            </button>
+          </div>
+          <div id="import-result" class="mt-3 text-sm text-green-600 hidden">
+            ✓ 导入成功: <span id="import-count">0</span> 条数据
+          </div>
+        </div>
+
+        <!-- 导出功能 -->
+        <div class="bg-white rounded-xl shadow-lg p-5">
+          <h3 class="font-bold text-gray-800 mb-4">📤 导出数据</h3>
+          <div class="space-y-2">
+            <button onclick="exportData('all')" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg text-sm transition flex items-center justify-center gap-2">
+              <span>📄</span> 导出全部QC数据
+            </button>
+            <button onclick="exportData('qualified')" class="w-full bg-green-600 hover:bg-green-700 text-white py-2 rounded-lg text-sm transition flex items-center justify-center gap-2">
+              <span>✓</span> 导出合格数据
+            </button>
+            <button onclick="exportData('unqualified')" class="w-full bg-red-600 hover:bg-red-700 text-white py-2 rounded-lg text-sm transition flex items-center justify-center gap-2">
+              <span>✗</span> 导出不合格数据
+            </button>
+          </div>
+        </div>
+
+        <!-- 文件记录 -->
+        <div class="bg-white rounded-xl shadow-lg p-5">
+          <h3 class="font-bold text-gray-800 mb-4">📋 导入记录</h3>
+          <div class="space-y-2" id="file-records">
+            <div class="flex justify-between items-center p-2 bg-gray-50 rounded">
+              <div>
+                <div class="text-sm font-medium">sample1.sps</div>
+                <div class="text-xs text-gray-500">50条 | 2026-03-09</div>
+              </div>
+              <span class="text-green-500 text-xs">成功</span>
+            </div>
+            <div class="flex justify-between items-center p-2 bg-gray-50 rounded">
+              <div>
+                <div class="text-sm font-medium">sample2.sps</div>
+                <div class="text-xs text-gray-500">30条 | 2026-03-08</div>
+              </div>
+              <span class="text-green-500 text-xs">成功</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右侧: 地图和列表 -->
+      <div class="col-span-2 space-y-4">
+        <!-- 地图 -->
+        <div class="bg-white rounded-xl shadow-lg p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-bold text-gray-800">🗺️ QC点地图可视化</h3>
+            <div class="flex gap-2">
+              <span class="px-2 py-1 bg-green-100 text-green-700 rounded text-xs">合格</span>
+              <span class="px-2 py-1 bg-yellow-100 text-yellow-700 rounded text-xs">待检</span>
+              <span class="px-2 py-1 bg-red-100 text-red-700 rounded text-xs">不合格</span>
+            </div>
+          </div>
+          <div id="map"></div>
+        </div>
+
+        <!-- 数据列表 -->
+        <div class="bg-white rounded-xl shadow-lg overflow-hidden">
+          <div class="px-5 py-4 border-b flex items-center justify-between">
+            <h3 class="font-bold text-gray-800">📊 QC点列表</h3>
+            <div class="flex gap-2">
+              <input type="text" placeholder="搜索点位..." class="border rounded px-3 py-1 text-sm" id="search-input" oninput="filterPoints()">
+            </div>
+          </div>
+          <div class="max-h-64 overflow-y-auto">
+            <table class="w-full text-sm">
+              <thead class="bg-gray-50 sticky top-0">
+                <tr>
+                  <th class="text-left p-3 text-gray-500">点位ID</th>
+                  <th class="text-left p-3 text-gray-500">名称</th>
+                  <th class="text-right p-3 text-gray-500">X坐标</th>
+                  <th class="text-right p-3 text-gray-500">Y坐标</th>
+                  <th class="text-center p-3 text-gray-500">类型</th>
+                  <th class="text-center p-3 text-gray-500">状态</th>
+                </tr>
+              </thead>
+              <tbody id="qc-table">
+                <!-- 动态生成 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 已实现功能 -->
+        <div class="bg-white rounded-xl shadow-lg p-5">
+          <h3 class="font-bold text-gray-800 mb-4">🛠️ 已实现功能</h3>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-3 flex items-center gap-2">
+              <span class="text-emerald-500">✓</span>
+              <span class="text-white text-sm">SPS文件导入</span>
+            </div>
+            <div class="bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-3 flex items-center gap-2">
+              <span class="text-emerald-500">✓</span>
+              <span class="text-white text-sm">地图可视化</span>
+            </div>
+            <div class="bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-3 flex items-center gap-2">
+              <span class="text-emerald-500">✓</span>
+              <span class="text-white text-sm">CSV导出</span>
+            </div>
+            <div class="bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-3 flex items-center gap-2">
+              <span class="text-emerald-500">✓</span>
+              <span class="text-white text-sm">统计分析</span>
+            </div>
+            <div class="bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-3 flex items-center gap-2">
+              <span class="text-emerald-500">✓</span>
+              <span class="text-white text-sm">数据筛选</span>
+            </div>
+            <div class="bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-3 flex items-center gap-2">
+              <span class="text-emerald-500">✓</span>
+              <span class="text-white text-sm">导入记录</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部说明 -->
+    <div class="mt-6 text-center text-gray-500 text-sm">
+      <p>📍 这是QC数据管理上位机的交互式Demo演示</p>
+      <p class="mt-1">展示SPS文件导入、地图可视化、CSV导出功能</p>
+    </div>
+  </div>
+
+  <script>
+    // 模拟QC点数据
+    const mockPoints = [];
+    for (let i = 1; i <= 50; i++) {
+      mockPoints.push({
+        id: 'QC' + String(i).padStart(4, '0'),
+        name: '检测点' + i,
+        x: 116.3 + Math.random() * 0.1,
+        y: 39.9 + Math.random() * 0.1,
+        type: ['A', 'B', 'C'][Math.floor(Math.random() * 3)],
+        status: ['合格', '待检', '不合格'][Math.floor(Math.random() * 3)]
+      });
+    }
+
+    let map, markers = [];
+
+    // 初始化地图
+    function initMap() {
+      map = L.map('map').setView([39.95, 116.35], 11);
+      
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+      }).addTo(map);
+
+      // 添加标记
+      mockPoints.forEach(p => {
+        const color = p.status === '合格' ? 'green' : (p.status === '待检' ? 'yellow' : 'red');
+        const marker = L.circleMarker([p.y, p.x], {
+          radius: 8,
+          fillColor: color,
+          color: '#fff',
+          weight: 2,
+          opacity: 1,
+          fillOpacity: 0.8
+        }).addTo(map);
+        
+        marker.bindPopup(`
+          <strong>${p.name}</strong><br>
+          ID: ${p.id}<br>
+          类型: ${p.type}<br>
+          状态: ${p.status}
+        `);
+        
+        markers.push(marker);
+      });
+    }
+
+    // 渲染表格
+    function renderTable(points) {
+      const tbody = document.getElementById('qc-table');
+      tbody.innerHTML = points.map(p => `
+        <tr class="border-b hover:bg-gray-50">
+          <td class="p-3 font-medium text-blue-600">${p.id}</td>
+          <td class="p-3">${p.name}</td>
+          <td class="p-3 text-right mono">${p.x.toFixed(4)}</td>
+          <td class="p-3 text-right mono">${p.y.toFixed(4)}</td>
+          <td class="p-3 text-center"><span class="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs">${p.type}</span></td>
+          <td class="p-3 text-center">
+            <span class="px-2 py-1 rounded text-xs ${
+              p.status === '合格' ? 'bg-green-100 text-green-700' : 
+              p.status === '待检' ? 'bg-yellow-100 text-yellow-700' : 
+              'bg-red-100 text-red-700'
+            }">${p.status}</span>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // 筛选
+    function filterPoints() {
+      const keyword = document.getElementById('search-input').value.toLowerCase();
+      const filtered = mockPoints.filter(p => 
+        p.id.toLowerCase().includes(keyword) || 
+        p.name.toLowerCase().includes(keyword)
+      );
+      renderTable(filtered);
+    }
+
+    // 导出
+    function exportData(type) {
+      alert(`正在导出${type === 'all' ? '全部' : type === 'qualified' ? '合格' : '不合格'}数据...\n\n(模拟导出成功)`);
+    }
+
+    // 文件导入模拟
+    document.getElementById('file-input').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (file) {
+        const result = document.getElementById('import-result');
+        const count = document.getElementById('import-count');
+        count.textContent = Math.floor(Math.random() * 50) + 10;
+        result.classList.remove('hidden');
+      }
+    });
+
+    // 初始化
+    initMap();
+    renderTable(mockPoints);
+  </script>
+</body>
+</html>
